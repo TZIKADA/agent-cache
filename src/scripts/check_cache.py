@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Audit .agents/cache against the project tree for missing, empty, stale, orphaned, or raw-code entries.
+"""Audit .agents/cache against the project tree for missing, empty, stale, orphaned, raw-code, or stray entries.
+
+A "stray" entry is a note written next to its source file (for example src/app.py.md)
+instead of inside the cache directory.
 
 Exit status: 0 if no issues were found, 1 if any issue was reported.
 """
@@ -66,10 +69,30 @@ def audit_cache(
     stale: list[str] = []
     orphans: list[str] = []
     raw_code: list[str] = []
+    stray: list[str] = []
 
     expected_cache_files: set[Path] = set()
 
-    for source_file in collect_source_files(root, cache_root):
+    all_sources = collect_source_files(root, cache_root)
+    source_set = set(all_sources)
+
+    # A note written beside its source maps to the same relative path as the real
+    # cache note, but rooted at the project instead of the cache directory.
+    stray_files: set[Path] = set()
+    for source_file in all_sources:
+        if source_file.suffix.lower() == ".md":
+            continue
+        beside = cache_path_for(root, root, source_file)
+        if beside in source_set:
+            stray_files.add(beside)
+            stray.append(
+                f"{beside.relative_to(root)} -> move to "
+                f"{cache_path_for(root, cache_root, source_file).relative_to(root)}"
+            )
+
+    for source_file in all_sources:
+        if source_file in stray_files:
+            continue  # Reported as STRAY, not as a source needing its own note.
         rel_source = str(source_file.relative_to(root))
         target_md = cache_path_for(root, cache_root, source_file)
         expected_cache_files.add(target_md)
@@ -106,6 +129,7 @@ def audit_cache(
         "stale": stale,
         "orphans": orphans,
         "raw_code": raw_code,
+        "stray": stray,
     }
 
 
@@ -113,7 +137,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description=(
             f"Check {DEFAULT_CACHE_DIR} coverage, empty placeholders, staleness, "
-            "orphans, and raw code dumps."
+            "orphans, raw code dumps, and notes written outside the cache."
         )
     )
     parser.add_argument(
