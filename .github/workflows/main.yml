@@ -1,0 +1,78 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Smoke test the skill
+        run: |
+          set -euo pipefail
+          # Install the skill into a throwaway project at the path agents expect.
+          PROJECT="$(mktemp -d)"
+          mkdir -p "$PROJECT/.agents/skills/agent-cache" "$PROJECT/pkg"
+          cp -r src/. "$PROJECT/.agents/skills/agent-cache/"
+          printf 'def hello():\n    return "world"\n' > "$PROJECT/pkg/app.py"
+          cd "$PROJECT"
+          S=.agents/skills/agent-cache/scripts
+
+          # Every script must at least parse.
+          python -m py_compile "$S"/*.py
+
+          # No cache yet: find_cache must exit 1.
+          rc=0; python "$S/find_cache.py" . || rc=$?
+          [ "$rc" -eq 1 ] || { echo "find_cache expected exit 1, got $rc"; exit 1; }
+
+          # init creates the cache, then find_cache must exit 0.
+          python "$S/init_cache.py" .
+          python "$S/find_cache.py" .
+
+          # Placeholders are empty, so check_cache must report issues (exit 1).
+          rc=0; python "$S/check_cache.py" . || rc=$?
+          [ "$rc" -eq 1 ] || { echo "check_cache expected exit 1, got $rc"; exit 1; }
+
+          # Fill the note, then everything must be clean.
+          printf '# app.py\nPurpose: tiny demo module.\n' > .agents/cache/pkg/app.py.md
+          python "$S/check_cache.py" .
+          python "$S/prune_cache.py" . --dry-run
+
+      - name: Build release archive
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME}"
+          mkdir -p dist/agent-cache
+          cp -r src/. dist/agent-cache/
+          find dist -name '__pycache__' -type d -prune -exec rm -rf {} +
+          cp README.md dist/agent-cache/README.md
+          [ -f LICENSE ] && cp LICENSE dist/agent-cache/LICENSE || true
+          (cd dist && zip -r "agent-cache-${VERSION}.zip" agent-cache)
+
+      - name: Create and publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          FLAGS=""
+          # Tags like v1.2.0-beta.1 are marked as pre-releases.
+          case "$TAG" in *-*) FLAGS="--prerelease" ;; esac
+          gh release create "$TAG" "dist/agent-cache-${TAG}.zip" \
+            --title "$TAG" \
+            --generate-notes \
+            --verify-tag \
+            $FLAGS
