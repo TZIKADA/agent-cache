@@ -11,7 +11,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 
-from _common import DEFAULT_CACHE_DIR, cache_path_for, collect_source_files  # noqa: E402
+from _common import (
+    DEFAULT_CACHE_DIR,
+    cache_path_for,
+    collect_source_files,
+)
 
 
 def prune_cache(
@@ -41,7 +45,10 @@ def prune_cache(
         for filename in sorted(filenames):
             candidate = current_path / filename
             # Only orphaned .md entries are removed; other files (e.g. .gitkeep) are left alone.
-            if candidate.suffix.lower() == ".md" and candidate not in expected_cache_files:
+            if (
+                candidate.suffix.lower() == ".md"
+                and candidate not in expected_cache_files
+            ):
                 removed_files.append(candidate)
                 gone.add(candidate)
                 if not dry_run:

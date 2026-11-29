@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 
-from _common import (  # noqa: E402
+from _common import (
     DEFAULT_CACHE_DIR,
     cache_path_for,
     resolve_source_from_cache,
@@ -53,7 +53,11 @@ def main() -> None:
         else:
             resolved = cache_path_for(project_root, cache_root, target_path)
     except ValueError:
-        where = f"the cache directory {cache_root}" if args.reverse else f"the project {project_root}"
+        where = (
+            f"the cache directory {cache_root}"
+            if args.reverse
+            else f"the project {project_root}"
+        )
         parser.error(f"{target_path} is not inside {where}")
 
     print(resolved)
