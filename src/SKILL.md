@@ -22,7 +22,9 @@ Every script lives in `.agents/skills/agent-cache/scripts/`, relative to the PRO
 
 Use ONLY these bundled scripts. Never write or run custom AI-authored scripts, one-liners, or loops to find, map, check, create, or prune cache entries. If a bundled script cannot do what is needed, STOP and tell the user.
 
-Cache notes are written ONLY inside `.agents/cache/`. Never create or edit a note next to its source file (for example `src/app.py.md`) or anywhere outside `.agents/cache/`. Never build a note's path yourself: get it from `resolve_cache_path.py` and write to exactly that path.
+READ notes ONLY through `read_cache.py`, passing the SOURCE file path. It prints the note, its freshness, and the exact path to write. Never `ls`, `find`, `cat`, `grep`, glob, or open anything under `.agents/cache/` to read or locate a note.
+
+The ONLY time you open a file inside `.agents/cache/` directly is to write or edit a note, at the exact path `read_cache.py` printed for it. Never build a note's path yourself, and never write a note anywhere else (for example `src/app.py.md` next to its source).
 </EXTREMELY-IMPORTANT>
 
 ## Scripts
@@ -32,11 +34,12 @@ All run from the project root as `python3 .agents/skills/agent-cache/scripts/<na
 | Script | Purpose | Example |
 | --- | --- | --- |
 | `find_cache.py` | Locate `.agents/cache` (exit `1` if absent). Always run first. | `python3 .agents/skills/agent-cache/scripts/find_cache.py .` |
-| `resolve_cache_path.py` | Map a source path to its cache path (`--reverse` for the opposite). | `python3 .agents/skills/agent-cache/scripts/resolve_cache_path.py <path>` |
+| `read_cache.py` | Print the note for each source file or directory, with its `note:` path and status (FRESH, STALE, EMPTY, MISSING). Use it to read AND to find where to write. | `python3 .agents/skills/agent-cache/scripts/read_cache.py src/app.py src/utils/` |
 | `changed_since_cache.py` | List files that are uncached or newer than their entry. | `python3 .agents/skills/agent-cache/scripts/changed_since_cache.py .` |
 | `check_cache.py` | Report MISSING, EMPTY, STALE, ORPHANS, RAW_CODE, and STRAY entries (notes written outside the cache). Exit `0` if clean, `1` if issues were found. | `python3 .agents/skills/agent-cache/scripts/check_cache.py .` |
 | `init_cache.py` | Create the mirrored hierarchy with empty `.md` placeholders. | `python3 .agents/skills/agent-cache/scripts/init_cache.py .` |
 | `prune_cache.py` | Remove orphaned entries and empty cache directories (`--dry-run` to preview). | `python3 .agents/skills/agent-cache/scripts/prune_cache.py .` |
+| `resolve_cache_path.py` | Rarely needed: map a path to its note path (`--reverse` for the opposite). `read_cache.py` already prints note paths. | `python3 .agents/skills/agent-cache/scripts/resolve_cache_path.py <path>` |
 
 ## Red Flags
 
@@ -46,32 +49,34 @@ These thoughts mean STOP, you are rationalizing around the workflow:
 | --- | --- |
 | "I'll run `python3 scripts/find_cache.py .`" | Bare relative path, does not exist. Use `.agents/skills/agent-cache/scripts/`. |
 | "I'll just `ls` to see if `.agents` exists" | Step 0 already answers this. Run it first. |
+| "I'll `ls`/`cat`/`grep` `.agents/cache` to find the note" | Run `read_cache.py <source-path>`. It prints the note and its path. |
 | "I'll write a quick script to map or check cache files" | Use the bundled scripts only. If they can't do it, tell the user. |
-| "I'll read the source file directly first" | Read the matching cache `.md` entry first when a cache exists. |
-| "I'll save the note next to the source file" | Notes live only under `.agents/cache/`. Run `resolve_cache_path.py <source>` and write to the path it prints. |
-| "I'll update the cache later" | Update the entry whenever you modify a file. |
+| "I'll read the source file directly first" | Run `read_cache.py` on it first. Open the source only if the note is MISSING, EMPTY, or STALE, or you need exact lines. |
+| "I'll save the note next to the source file" | Notes live only under `.agents/cache/`, at the `note:` path `read_cache.py` printed. |
+| "I'll update the cache later" | Update the note whenever you modify a file. |
 | "I'll copy the code into the cache file" | Store distilled reasoning, never source code. `check_cache.py` flags it as RAW_CODE. |
 
 ## When `.agents/cache` exists
 
-* Before reading or writing any note, run `resolve_cache_path.py <source-path>` and use the path it prints. Never guess a note's path. When going from a note back to its source, use `--reverse`.
-* Read the matching entry as initial context instead of re-reading raw source.
-* Read the source file directly when the entry is missing, stale, or ambiguous, or when you need exact line-level edits or verification.
-* During multi-file work or drift checks, run `changed_since_cache.py` and `check_cache.py` to find modified, missing, empty, stale, orphaned, or raw-code entries.
-* After modifying a file, update its note at the path from `resolve_cache_path.py` (create the folders first if the file is new). After deletions or renames, run `prune_cache.py`.
+* Before working on files, run `read_cache.py` on every file (or directory) you expect to touch or need context on. Pass several paths in one call.
+* Use FRESH notes as your context instead of re-reading the source.
+* For STALE, EMPTY, or MISSING notes, or when you need exact line-level edits or verification, read the source file directly. Then write or update the note.
+* To write a note, open the path printed on the `note:` line (create folders first if the file is new). Use the template below.
+* After modifying a file, update its note the same way. After deletions or renames, run `prune_cache.py`.
+* During multi-file work or drift checks, run `changed_since_cache.py` and `check_cache.py`.
 
 ## When `.agents/cache` is missing
 
 * Tell the user the project has no `.agents/cache` and offer to generate one. Build it only if they agree or ask.
 * Run `init_cache.py` on the project directory. It creates the mirrored hierarchy with empty `.md` placeholders and skips ignored directories, lockfiles, binary files, and build output.
-* Fill each note concisely using the template below. Use the EMPTY list from `check_cache.py` as your to-do list.
-* Run `check_cache.py` until it reports no issues: every included file has an entry, no placeholder is empty, and no entry is a raw code dump, and nothing is reported as STRAY.
+* Fill each note concisely using the template below. Use the EMPTY list from `check_cache.py` as your to-do list, and `read_cache.py` to get each note's path.
+* Run `check_cache.py` until it reports no issues: every included file has an entry, no placeholder is empty, no entry is a raw code dump, and nothing is reported as STRAY.
 
 ## Cache Structure
 
 * **Root:** `.agents/cache/` in the project. Add it to `.gitignore` to keep notes personal, or commit it to share.
 * **Layout:** Mirrors the project's relative directory tree.
-* **Naming:** `<rel-path>/<name>.<ext>` maps to `.agents/cache/<rel-path>/<name>.<ext>.md`. Files already ending in `.md` keep their name. Extensionless files become `<name>._noext.md`.
+* **Naming:** `<rel-path>/<name>.<ext>` maps to `.agents/cache/<rel-path>/<name>.<ext>.md`. Files already ending in `.md` keep their name. Extensionless files become `<name>._noext.md`. You never compute this yourself: `read_cache.py` prints it.
 * **Per-file template:**
   * **Purpose & Role:** What the file does and why it exists.
   * **Key Interfaces & Exports:** Public functions, classes, types, routes, schemas, config keys.
@@ -81,8 +86,8 @@ These thoughts mean STOP, you are rationalizing around the workflow:
 ## Gotchas
 
 * **No raw code:** Store distilled reasoning, not copies of source.
+* **One location only:** Every note lives at the `note:` path `read_cache.py` prints, inside `.agents/cache/`. A `.md` file beside a source file is a mistake: `check_cache.py` reports it as STRAY with the correct location. Move it there.
 * **Scripts skip `.agents` automatically:** `.agents/cache` and `.agents/skills` are never indexed. Write notes only inside `.agents/cache`, never in a legacy `.agent/` directory.
-* **One location only:** Every note lives at the path `resolve_cache_path.py` prints, inside `.agents/cache/`. A `.md` file beside a source file is a mistake: `check_cache.py` reports it as STRAY with the correct location. Move it there.
-* **Staleness is mtime-based:** Saving an entry marks it fresh. Only update an entry after verifying it against the current source.
+* **Staleness is mtime-based:** Saving a note marks it fresh. Only update a note after verifying it against the current source.
 * **Verify before recording:** Only note behaviors, signatures, and dependencies confirmed from the files, and flag uncertain inferences.
 * **Cache is a hint, not ground truth:** Verify against the real file when behavior looks stale or you are making precise edits.

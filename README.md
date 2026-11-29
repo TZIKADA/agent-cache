@@ -31,7 +31,7 @@ python3 .agents/skills/agent-cache/scripts/find_cache.py .
 
 | Exit code | Meaning | What the agent does |
 | --- | --- | --- |
-| `0` | Cache found | Reads the matching `.md` note before the source file, and updates it after edits |
+| `0` | Cache found | Reads notes through `read_cache.py` before opening source files, and updates them after edits |
 | `1` | No cache | Offers to generate one, and builds it only if you agree |
 | other | Skill not installed or broken | Stops and tells you |
 
@@ -42,6 +42,7 @@ All scripts live in `scripts/` and run from the project root.
 | Script | Purpose |
 | --- | --- |
 | `find_cache.py` | Locate `.agents/cache` (exit `1` if absent) |
+| `read_cache.py` | Print the note for each source file or directory, with its path and status (FRESH, STALE, EMPTY, MISSING). The single way agents read notes and find where to write them |
 | `resolve_cache_path.py` | Map a source path to its cache path (`--reverse` for the opposite) |
 | `changed_since_cache.py` | List files that are uncached or newer than their note |
 | `check_cache.py` | Report missing, empty, stale, orphaned, and raw-code entries. Exits `1` if issues are found |
