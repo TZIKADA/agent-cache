@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.dont_write_bytecode = True
 
 from _common import DEFAULT_CACHE_DIR, cache_path_for, collect_source_files  # noqa: E402
 
